@@ -305,6 +305,30 @@ On Render's free plan the database resets whenever the service restarts, includi
 
 On localhost, Xendit cannot reach your webhook (it needs a public HTTPS URL), so the checkout opens but the bill only turns paid on the deployed site. The automated tests use a fake Xendit, so `npm test` never needs the internet or a key.
 
+**Proof that it works (live, November 28, 2026)**
+
+A test payment on https://palengkepay.onrender.com, from the bill to the receipt. Test mode: no real money moved.
+
+1. The vendor's overdue bill with the **Pay online** button and the test-mode note.
+
+   ![Vendor bill with the Pay online button](docs/screenshots/payment-1-bill.jpg)
+
+2. Xendit's hosted test checkout for the exact amount still due (₱3,744.00, rent plus the late penalty). GCash was chosen, then **Proceed to Pay**.
+
+   ![Xendit test checkout](docs/screenshots/payment-2-xendit-checkout.jpg)
+
+3. Back on *My stall*: the webhook was verified, the bill is paid and the official receipt is issued.
+
+   ![Payment received with receipt number](docs/screenshots/payment-3-paid.jpg)
+
+4. The online payment (paid with GCASH) and the receipt list.
+
+   ![Online payments and receipts](docs/screenshots/payment-4-receipts.jpg)
+
+5. The REST API on the live site: `GET /api/payments/online/status` and `GET /api/payments/online` (admin).
+
+   ![API responses](docs/screenshots/payment-5-api.jpg)
+
 **Variables**
 
 | Variable | Example | Notes |
