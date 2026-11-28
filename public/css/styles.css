@@ -116,15 +116,22 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--ta
   padding: clamp(1.5rem, 5vw, 4rem);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 2rem;
+  justify-content: center;   /* keep brand, message and detail together as one block */
 }
-.login-sign .wordmark { font-size: clamp(2.6rem, 7vw, 5rem); padding: .05em .35em; box-shadow: 5px 5px 0 var(--board-ink); }
-.login-sign p { font-size: 1.15rem; max-width: 34ch; color: #e3efe8; }
-.stall-row { display: flex; flex-wrap: wrap; gap: .6rem; }
-.stall-row .board { font-size: 1.1rem; }
-.login-sign footer { font-size: .9rem; color: #c9dfd2; }
+/* 1. The brand: the biggest thing on the page. */
+.login-mark { margin: 0 0 1.75rem; max-width: none; }
+.login-sign .wordmark { font-size: clamp(2.6rem, 6.5vw, 4.75rem); padding: .05em .35em; box-shadow: 5px 5px 0 var(--board-ink); }
+/* 2. One plain sentence that says what it is for. */
+.login-lede { color: #fff; font-size: clamp(1.5rem, 2.8vw, 2.2rem); line-height: 1.15; max-width: 18ch; margin: 0 0 .9rem; }
+/* 3. Detail, then the stall codes as supporting tags. */
+.login-about { font-size: 1.08rem; max-width: 40ch; color: #e3efe8; margin: 0 0 2rem; }
+.stall-strip { margin: 0 0 2.5rem; }
+.stall-strip-label { font-size: .9rem; color: #c9dfd2; margin: 0 0 .55rem; }
+.stall-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .55rem; }
+.stall-row .board { font-size: 1rem; }
+.login-sign footer { font-size: .9rem; color: #c9dfd2; max-width: 60ch; }
 .login-sign footer a { color: #fff; }
+.login-links { display: none; margin-top: 1.5rem; font-size: .88rem; color: var(--muted); }
 
 .login-panel { padding: clamp(1.5rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: center; max-width: 520px; width: 100%; }
 .tabs { display: flex; gap: .25rem; border-bottom: 2px solid var(--line); margin-bottom: 1.25rem; }
@@ -215,9 +222,15 @@ dialog menu { display: flex; justify-content: flex-end; gap: .5rem; margin: 1rem
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .login { grid-template-columns: 1fr; }
-  .login-sign { gap: 1.25rem; }
+  /* Phones: compact header so the form is on the first screen. */
+  .login-sign { padding: 1.25rem 1.25rem 1.5rem; }
+  .login-mark { margin-bottom: .85rem; }
+  .login-sign .wordmark { font-size: 2.3rem; box-shadow: 3px 3px 0 var(--board-ink); }
+  .login-lede { font-size: 1.35rem; margin: 0; }
+  .login-about, .stall-strip, .login-sign footer { display: none; }
+  .login-panel { justify-content: flex-start; padding: 1.5rem 1.25rem 2rem; max-width: none; }
+  .login-panel .login-links { display: block; }
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .login-sign { justify-content: flex-start; }
   .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: .75rem; gap: .75rem; }
   .sidebar nav { flex-direction: row; flex-wrap: wrap; }
   .sidebar .who { margin: 0 0 0 auto; border: 0; padding: 0; display: flex; gap: .6rem; align-items: center; }

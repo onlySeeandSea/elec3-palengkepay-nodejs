@@ -18,7 +18,8 @@
 <body>
 <div class="doc">
   <a href="/" class="board" style="text-decoration:none;font-size:1.6rem">PalengkePay</a>
-  <h1 style="margin-top:1rem">The admin dashboard, before and after review</h1>
+  <h1 style="margin-top:1rem">Before and after review</h1>
+  <h2>The admin dashboard</h2>
   <p>The left screen is an unreviewed AI first draft. The right screen is what shipped. The draft's source is in <code>ai-slop/</code>; it is never served or deployed.</p>
 
   <div class="pair">
@@ -39,6 +40,25 @@
         <tr><td>"Get Started Now" does nothing</td><td>"Go to billing", "Record payment"</td><td>A button says what will happen</td></tr>
         <tr><td>Every card lifts on hover</td><td>Only the dialog moves when it opens</td><td>Motion is for feedback; reduced-motion users get none</td></tr>
         <tr><td>Fixed 4-column grid</td><td>Checked at 390 px; tables scroll sideways</td><td>Collectors use phones in the aisles</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  <h2>The login screen, before and after</h2>
+  <p>The first version spread the left panel over the full screen height, so a large empty gap separated the logo from the text that explains it. The panel also never said in one line what the app is for.</p>
+  <div class="pair">
+    <figure><img src="/img/compare-login-before.jpg" loading="lazy" alt="Login screen with the PalengkePay sign at the top, a large empty gap, then the description and stall codes, and the footer at the very bottom" width="1280" height="800"><figcaption>Before: one block split by a gap</figcaption></figure>
+    <figure><img src="/img/compare-login-after.jpg" loading="lazy" alt="Login screen with the PalengkePay sign, the headline Stall rent, billed and receipted, a short description and a labeled row of stall codes, grouped together" width="1280" height="800"><figcaption>After: brand, purpose, then detail</figcaption></figure>
+  </div>
+
+  <section class="panel">
+    <h2>What changed on the login screen</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Before</th><th>After</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><td>Logo at the top, text pushed halfway down (<code>justify-content: space-between</code>)</td><td>Logo, headline, description and stall codes grouped and centered</td><td>Things that belong together should sit together</td></tr>
+        <tr><td>No headline; the purpose was inside a long sentence</td><td>"Stall rent, billed and receipted."</td><td>Visitors learn what the app is for in one glance</td></tr>
+        <tr><td>Stall codes with no label</td><td>"48 stalls in six sections" above the codes</td><td>Decoration that carries a label becomes information</td></tr>
+        <tr><td>On a phone the form started halfway down the screen</td><td>Compact header, form on the first screen, links below it</td><td>Collectors and vendors log in on their phones</td></tr>
       </tbody>
     </table></div>
   </section>

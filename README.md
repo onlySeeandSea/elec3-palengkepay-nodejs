@@ -263,6 +263,8 @@ palengkepay/
 
 Screens side by side: `/compare.html`. **Never deploy the files in `ai-slop/`.** They are not in `public/`, so the server cannot serve them.
 
+
+A second pair on `/compare.html` shows the login screen: the first version split the left panel with a large empty gap and had no headline; the fix groups brand, a one-line purpose and the detail together, and puts the form on the first screen of a phone.
 ## Deployment (free tier)
 
 **Render** (recommended, free web service):
