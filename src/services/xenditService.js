@@ -34,7 +34,7 @@ export const createXenditService = ({ secretKey = '', baseUrl = 'https://api.xen
   let disabledReason = null;
   if (!secretKey) disabledReason = 'Online payment is not set up yet (XENDIT_SECRET_KEY is empty).';
   else if (isLiveKey(secretKey)) disabledReason = 'A live Xendit key was given. This sample only accepts test keys (xnd_development_...).';
-  else if (!isTestKey(secretKey)) disabledReason = 'XENDIT_SECRET_KEY does not look like a Xendit test key (xnd_development_...).';
+  else if (!isTestKey(secretKey)) disabledReason = 'XENDIT_SECRET_KEY does not look like a Xendit test key: it must start with xnd_development_. Check that the key and the webhook token are not swapped.';
   if (disabledReason && secretKey) console.warn(`[xendit] ${disabledReason} Online payment is turned off.`);
 
   const auth = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
