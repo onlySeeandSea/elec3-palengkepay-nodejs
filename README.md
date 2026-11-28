@@ -4,6 +4,8 @@ Stall rental and rent collection for a Philippine public market. **Sample projec
 
 > Case study (made up): the *Pamilihang Bayan ng San Isidro* rents 48 stalls in six sections (Isda, Karne, Gulay, Prutas, Dry Goods, Kakanin). Rent is due on the 5th of each month. Collectors walk the aisles and issue official receipts; late rent adds a penalty. Today this is tracked in a logbook, so vendors never know their balance and the office cannot see who is overdue.
 
+**Live demo:** https://palengkepay.onrender.com (Render free plan; the first visit after it sleeps takes about a minute) · **Architecture:** https://palengkepay.onrender.com/architecture
+
 All names, emails and numbers in this project are invented.
 
 ---
@@ -258,7 +260,8 @@ Screens side by side: `/compare.html`. **Never deploy the files in `ai-slop/`.**
 
 1. Push to GitHub (check that `.env` and `data/*.db` are not committed).
 2. On render.com: **New → Blueprint**, pick the repo. `render.yaml` sets the build and start commands and the health check.
-3. Open the `.onrender.com` URL. The first request after a sleep takes about a minute on the free plan.
+3. Open the `.onrender.com` URL (this project runs at https://palengkepay.onrender.com). The first request after a sleep takes about a minute on the free plan.
+4. A public repository URL does not auto-deploy. After you push, open the service on Render and choose **Manual Deploy → Deploy latest commit**, or connect your GitHub account to Render to deploy on every push.
 
 Railway works the same way (start command `npm start`). Vercel is made for static sites and serverless functions, so it does not suit a long-running Node server with a SQLite file.
 

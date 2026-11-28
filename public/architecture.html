@@ -144,7 +144,7 @@ footer { font-size: .8rem; color: var(--ink-2); }
       <div class="layer">
         <div class="layer-label"><h3>Hosting and delivery</h3><small>free tier</small></div>
         <div class="layer-body">
-          <div class="chip c-host"><strong><span class="dot s-inactive"></span>Render web service</strong><span>render.yaml ready · not deployed yet</span></div>
+          <div class="chip c-host"><strong><span class="dot s-live"></span>Render web service</strong><span>render.yaml Blueprint · free plan · palengkepay.onrender.com</span></div>
           <div class="chip c-host"><strong><span class="dot s-live"></span>Node.js 22 server</strong><span>npm start · PORT from env</span></div>
           <div class="chip c-host"><strong><span class="dot s-live"></span>Static files</strong><span>middleware/staticFiles.js · public/</span></div>
         </div>
@@ -216,11 +216,11 @@ footer { font-size: .8rem; color: var(--ink-2); }
       <div class="flow" role="img" aria-label="Deployment pipeline from local development to the live URL">
         <div class="node"><span class="t">Local development</span><span class="d">npm run dev (node --watch) on localhost:3000 · npm test</span><span class="s"><span class="dot s-live"></span>Live</span></div>
         <div class="arrow">git push</div>
-        <div class="node"><span class="t">GitHub repository</span><span class="d">every member commits from their own account</span><span class="s"><span class="dot s-planned"></span>Planned: repo not created</span></div>
+        <div class="node"><span class="t">GitHub repository</span><span class="d">every member commits from their own account</span><span class="s"><span class="dot s-live"></span>Live: <a href="https://github.com/onlySeeandSea/elec3-palengkepay-nodejs">github.com/onlySeeandSea/elec3-palengkepay-nodejs</a></span></div>
         <div class="arrow">Blueprint</div>
-        <div class="node"><span class="t">Render build</span><span class="d">render.yaml: npm install, then node src/server.js · health check /api/health</span><span class="s"><span class="dot s-inactive"></span>Inactive: config ready</span></div>
+        <div class="node"><span class="t">Render build</span><span class="d">render.yaml: npm install, then node src/server.js · health check /api/health</span><span class="s"><span class="dot s-live"></span>Live: manual deploy from main</span></div>
         <div class="arrow">serve</div>
-        <div class="node"><span class="t">Live URL</span><span class="d">palengkepay.onrender.com (free plan sleeps after 15 minutes idle)</span><span class="s"><span class="dot s-planned"></span>Planned</span></div>
+        <div class="node"><span class="t">Live URL</span><span class="d"><a href="https://palengkepay.onrender.com">palengkepay.onrender.com</a> (free plan sleeps after 15 minutes idle)</span><span class="s"><span class="dot s-live"></span>Live</span></div>
       </div>
     </div>
     <p class="note">Render's free plan has no permanent disk, so the SQLite file starts empty after each restart. <code>src/server.js</code> loads the sample data automatically when the users table is empty.</p>
@@ -261,7 +261,7 @@ footer { font-size: .8rem; color: var(--ink-2); }
       <ul>
         <li>Online payment through PayMongo or Xendit in test mode, with a webhook that marks the bill paid.</li>
         <li>GCash is only a payment method the collector records; no e-wallet API is called.</li>
-        <li>The GitHub repository, the Render deployment and the live URL.</li>
+        <li>Automatic deploys on every push: Render deploys a public repository URL only when you press Manual Deploy; connecting the GitHub account turns on auto-deploy.</li>
         <li>A hosted database, so data survives restarts on the free plan.</li>
         <li>Password reset and SMS or email receipts.</li>
       </ul>
