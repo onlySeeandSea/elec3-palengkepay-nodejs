@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PalengkePay · UI before and after</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <style>
+    .doc { max-width: 1200px; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin: 1.5rem 0 2.5rem; }
+    figure { margin: 0; }
+    figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-big); display: block; }
+    figcaption { margin-top: .5rem; font-weight: 600; }
+    @media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="doc">
+  <a href="/" class="board" style="text-decoration:none;font-size:1.6rem">PalengkePay</a>
+  <h1 style="margin-top:1rem">The admin dashboard, before and after review</h1>
+  <p>The left screen is an unreviewed AI first draft. The right screen is what shipped. The draft's source is in <code>ai-slop/</code>; it is never served or deployed.</p>
+
+  <div class="pair">
+    <figure><img src="/img/compare-before.jpg" alt="Purple gradient dashboard with emoji cards for Stalls, Revenue, Growth and Engagement, and a faint table" width="1280" height="800"><figcaption>Before: generated draft</figcaption></figure>
+    <figure><img src="/img/compare-after.jpg" alt="PalengkePay overview with stalls occupied, collected this month, amount still to collect, overdue bills and occupancy by section" width="1280" height="800"><figcaption>After: PalengkePay overview</figcaption></figure>
+  </div>
+
+  <section class="panel">
+    <h2>What changed and why</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Draft</th><th>Shipped</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><td>Purple gradient, glass cards, emoji</td><td>Market look: price-board stall codes, pink carbon receipts</td><td>Users recognise their own market; it does not look like every template</td></tr>
+        <tr><td>"Growth +23%", "Engagement 98%"</td><td>Occupancy, collected, still to collect, overdue</td><td>Every number comes from the database and leads to an action</td></tr>
+        <tr><td>51900</td><td>₱51,900.00</td><td>Money needs a currency and separators</td></tr>
+        <tr><td>✅ ❌ ⏳</td><td>paid, overdue, partial</td><td>Words work for screen readers and for color-blind users</td></tr>
+        <tr><td>White text at 60% on purple</td><td>Dark text on white</td><td>Passes WCAG AA contrast</td></tr>
+        <tr><td>"Get Started Now" does nothing</td><td>"Go to billing", "Record payment"</td><td>A button says what will happen</td></tr>
+        <tr><td>Every card lifts on hover</td><td>Only the dialog moves when it opens</td><td>Motion is for feedback; reduced-motion users get none</td></tr>
+        <tr><td>Fixed 4-column grid</td><td>Checked at 390 px; tables scroll sideways</td><td>Collectors use phones in the aisles</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+  <p class="muted">The code side of the comparison (SQL injection, plain-text passwords, no auth) is listed in <code>ai-slop/NOTES.md</code>.</p>
+</div>
+</body>
+</html>

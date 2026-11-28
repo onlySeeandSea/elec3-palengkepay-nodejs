@@ -1,0 +1,19 @@
+{
+  "name": "palengkepay",
+  "version": "1.0.0",
+  "description": "PalengkePay: public market stall rental and rent collection system for a Philippine municipal market (ELEC3 sample case study).",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "prestart": "npm install",
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "dev": "node --watch --disable-warning=ExperimentalWarning src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "seed": "node --disable-warning=ExperimentalWarning src/db/seed.js"
+  },
+  "keywords": ["nodejs", "rest-api", "philippines", "public-market", "elec3"],
+  "license": "MIT"
+}

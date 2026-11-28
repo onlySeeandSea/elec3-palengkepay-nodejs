@@ -1,0 +1,545 @@
+
+> palengkepay@1.0.0 test
+> node --disable-warning=ExperimentalWarning --test
+
+TAP version 13
+# Subtest: sample data
+    # Subtest: has at least 20 users in every role and 20+ rows in every main table
+    ok 1 - has at least 20 users in every role and 20+ rows in every main table
+      ---
+      duration_ms: 0.97055
+      type: 'test'
+      ...
+    # Subtest: stores passwords as salted hashes, never plain text
+    ok 2 - stores passwords as salted hashes, never plain text
+      ---
+      duration_ms: 0.476391
+      type: 'test'
+      ...
+    1..2
+ok 1 - sample data
+  ---
+  duration_ms: 3.103715
+  type: 'suite'
+  ...
+# Subtest: auth
+    # Subtest: logs in existing sample users of each role
+    ok 1 - logs in existing sample users of each role
+      ---
+      duration_ms: 156.653052
+      type: 'test'
+      ...
+    # Subtest: rejects a wrong password with 401
+    ok 2 - rejects a wrong password with 401
+      ---
+      duration_ms: 59.079581
+      type: 'test'
+      ...
+    # Subtest: registers a brand-new vendor who can log in right away (live demo flow)
+    ok 3 - registers a brand-new vendor who can log in right away (live demo flow)
+      ---
+      duration_ms: 77.412883
+      type: 'test'
+      ...
+    # Subtest: refuses a duplicate email with 409 and bad input with 400
+    ok 4 - refuses a duplicate email with 409 and bad input with 400
+      ---
+      duration_ms: 5.35458
+      type: 'test'
+      ...
+    # Subtest: requires a token, and logout ends the session
+    ok 5 - requires a token, and logout ends the session
+      ---
+      duration_ms: 52.63941
+      type: 'test'
+      ...
+    1..5
+ok 2 - auth
+  ---
+  duration_ms: 351.776232
+  type: 'suite'
+  ...
+# Subtest: roles
+    # Subtest: lets only admins list users and create staff accounts
+    ok 1 - lets only admins list users and create staff accounts
+      ---
+      duration_ms: 102.575956
+      type: 'test'
+      ...
+    1..1
+ok 3 - roles
+  ---
+  duration_ms: 102.948432
+  type: 'suite'
+  ...
+# Subtest: stalls and leases
+    # Subtest: lists and filters stalls
+    ok 1 - lists and filters stalls
+      ---
+      duration_ms: 7.152804
+      type: 'test'
+      ...
+    # Subtest: creates, updates and deletes a stall
+    ok 2 - creates, updates and deletes a stall
+      ---
+      duration_ms: 6.929978
+      type: 'test'
+      ...
+    # Subtest: blocks a lease on an occupied stall and allows one on an available stall
+    ok 3 - blocks a lease on an occupied stall and allows one on an available stall
+      ---
+      duration_ms: 5.557993
+      type: 'test'
+      ...
+    1..3
+ok 4 - stalls and leases
+  ---
+  duration_ms: 50.938425
+  type: 'suite'
+  ...
+# Subtest: billing and payments
+    # Subtest: generates December bills with a due date that skips the weekend and the API holiday
+    ok 1 - generates December bills with a due date that skips the weekend and the API holiday
+      ---
+      duration_ms: 4.623808
+      type: 'test'
+      ...
+    # Subtest: shows open bills with penalties for overdue ones
+    ok 2 - shows open bills with penalties for overdue ones
+      ---
+      duration_ms: 3.150143
+      type: 'test'
+      ...
+    # Subtest: records a payment, issues an OR number and emits an audit event
+    ok 3 - records a payment, issues an OR number and emits an audit event
+      ---
+      duration_ms: 16.245869
+      type: 'test'
+      ...
+    # Subtest: refuses overpayment with 422 and vendors with 403
+    ok 4 - refuses overpayment with 422 and vendors with 403
+      ---
+      duration_ms: 40.050946
+      type: 'test'
+      ...
+    # Subtest: gives a vendor their own statement but not other vendors' bills
+    ok 5 - gives a vendor their own statement but not other vendors' bills
+      ---
+      duration_ms: 48.05851
+      type: 'test'
+      ...
+    # Subtest: returns dashboard stats for admins
+    ok 6 - returns dashboard stats for admins
+      ---
+      duration_ms: 4.056654
+      type: 'test'
+      ...
+    1..6
+ok 5 - billing and payments
+  ---
+  duration_ms: 176.182035
+  type: 'suite'
+  ...
+# Subtest: public endpoints
+    # Subtest: serves the health check, holidays and the home page
+    ok 1 - serves the health check, holidays and the home page
+      ---
+      duration_ms: 5.581858
+      type: 'test'
+      ...
+    # Subtest: serves the architecture page at /architecture and /architecture.html
+    ok 2 - serves the architecture page at /architecture and /architecture.html
+      ---
+      duration_ms: 3.115106
+      type: 'test'
+      ...
+    # Subtest: does not serve files outside public/
+    ok 3 - does not serve files outside public/
+      ---
+      duration_ms: 1.365969
+      type: 'test'
+      ...
+    1..3
+ok 6 - public endpoints
+  ---
+  duration_ms: 10.271269
+  type: 'suite'
+  ...
+# Subtest: latePeriods
+    # Subtest: is 0 on or before the due date
+    ok 1 - is 0 on or before the due date
+      ---
+      duration_ms: 0.445381
+      type: 'test'
+      ...
+    # Subtest: counts every started 30-day period
+    ok 2 - counts every started 30-day period
+      ---
+      duration_ms: 0.087923
+      type: 'test'
+      ...
+    # Subtest: stops at the cap
+    ok 3 - stops at the cap
+      ---
+      duration_ms: 0.109765
+      type: 'test'
+      ...
+    1..3
+ok 7 - latePeriods
+  ---
+  duration_ms: 1.232331
+  type: 'suite'
+  ...
+# Subtest: computePenalty
+    # Subtest: charges 2% of the unpaid rent per late period
+    ok 1 - charges 2% of the unpaid rent per late period
+      ---
+      duration_ms: 0.133392
+      type: 'test'
+      ...
+    # Subtest: is 0 when nothing is unpaid
+    ok 2 - is 0 when nothing is unpaid
+      ---
+      duration_ms: 0.066644
+      type: 'test'
+      ...
+    # Subtest: rejects a negative rate
+    ok 3 - rejects a negative rate
+      ---
+      duration_ms: 0.234048
+      type: 'test'
+      ...
+    1..3
+ok 8 - computePenalty
+  ---
+  duration_ms: 0.559819
+  type: 'suite'
+  ...
+# Subtest: summarizeBill
+    # Subtest: marks a fully paid bill as paid with no penalty
+    ok 1 - marks a fully paid bill as paid with no penalty
+      ---
+      duration_ms: 0.183806
+      type: 'test'
+      ...
+    # Subtest: marks a half-paid bill before the due date as partial
+    ok 2 - marks a half-paid bill before the due date as partial
+      ---
+      duration_ms: 0.670059
+      type: 'test'
+      ...
+    # Subtest: marks an unpaid late bill as overdue and adds the penalty
+    ok 3 - marks an unpaid late bill as overdue and adds the penalty
+      ---
+      duration_ms: 0.22115
+      type: 'test'
+      ...
+    # Subtest: uses partial-overdue for late partial payments
+    ok 4 - uses partial-overdue for late partial payments
+      ---
+      duration_ms: 0.232131
+      type: 'test'
+      ...
+    1..4
+ok 9 - summarizeBill
+  ---
+  duration_ms: 2.595018
+  type: 'suite'
+  ...
+# Subtest: totals
+    # Subtest: adds every money column
+    ok 1 - adds every money column
+      ---
+      duration_ms: 0.152405
+      type: 'test'
+      ...
+    # Subtest: returns zeros for an empty list
+    ok 2 - returns zeros for an empty list
+      ---
+      duration_ms: 0.046303
+      type: 'test'
+      ...
+    1..2
+ok 10 - totals
+  ---
+  duration_ms: 0.253417
+  type: 'suite'
+  ...
+# Subtest: validatePaymentAmount
+    # Subtest: accepts an amount up to the total due
+    ok 1 - accepts an amount up to the total due
+      ---
+      duration_ms: 0.072948
+      type: 'test'
+      ...
+    # Subtest: rejects zero, overpayment and paying a paid bill
+    ok 2 - rejects zero, overpayment and paying a paid bill
+      ---
+      duration_ms: 25.642533
+      type: 'test'
+      ...
+    1..2
+ok 11 - validatePaymentAmount
+  ---
+  duration_ms: 25.828107
+  type: 'suite'
+  ...
+# Subtest: receipts and formatting
+    # Subtest: builds OR numbers from the date
+    ok 1 - builds OR numbers from the date
+      ---
+      duration_ms: 4.249013
+      type: 'test'
+      ...
+    # Subtest: formats pesos
+    ok 2 - formats pesos
+      ---
+      duration_ms: 0.402013
+      type: 'test'
+      ...
+    1..2
+ok 12 - receipts and formatting
+  ---
+  duration_ms: 4.790944
+  type: 'suite'
+  ...
+# Subtest: computeDueDate
+    # Subtest: keeps the 5th when it is a weekday
+    ok 1 - keeps the 5th when it is a weekday
+      ---
+      duration_ms: 0.500149
+      type: 'test'
+      ...
+    # Subtest: moves a Saturday due date to Monday
+    ok 2 - moves a Saturday due date to Monday
+      ---
+      duration_ms: 1.075406
+      type: 'test'
+      ...
+    # Subtest: skips a holiday as well as the weekend
+    ok 3 - skips a holiday as well as the weekend
+      ---
+      duration_ms: 0.178401
+      type: 'test'
+      ...
+    # Subtest: accepts a different due day
+    ok 4 - accepts a different due day
+      ---
+      duration_ms: 0.117249
+      type: 'test'
+      ...
+    1..4
+ok 13 - computeDueDate
+  ---
+  duration_ms: 2.480466
+  type: 'suite'
+  ...
+# Subtest: date helpers
+    # Subtest: detects weekends in UTC
+    ok 1 - detects weekends in UTC
+      ---
+      duration_ms: 0.121636
+      type: 'test'
+      ...
+    # Subtest: counts days between two dates
+    ok 2 - counts days between two dates
+      ---
+      duration_ms: 0.094203
+      type: 'test'
+      ...
+    # Subtest: lists previous months across a year boundary
+    ok 3 - lists previous months across a year boundary
+      ---
+      duration_ms: 0.705964
+      type: 'test'
+      ...
+    1..3
+ok 14 - date helpers
+  ---
+  duration_ms: 1.123333
+  type: 'suite'
+  ...
+# Subtest: Philippine time
+    # Subtest: uses the Manila date even when UTC is still on the previous day
+    ok 1 - uses the Manila date even when UTC is still on the previous day
+      ---
+      duration_ms: 10.312363
+      type: 'test'
+      ...
+    1..1
+ok 15 - Philippine time
+  ---
+  duration_ms: 10.432212
+  type: 'suite'
+  ...
+# Subtest: holiday service (external API)
+    # Subtest: uses the API result when the request works
+    ok 1 - uses the API result when the request works
+      ---
+      duration_ms: 2.300523
+      type: 'test'
+      ...
+    # Subtest: caches results so the API is called once per year
+    ok 2 - caches results so the API is called once per year
+      ---
+      duration_ms: 0.37771
+      type: 'test'
+      ...
+    # Subtest: falls back to the built-in list when the network fails
+    ok 3 - falls back to the built-in list when the network fails
+      ---
+      duration_ms: 12.693264
+      type: 'test'
+      ...
+    # Subtest: falls back on an HTTP error status
+    ok 4 - falls back on an HTTP error status
+      ---
+      duration_ms: 1.465926
+      type: 'test'
+      ...
+    # Subtest: returns a Set of dates for due-date checks
+    ok 5 - returns a Set of dates for due-date checks
+      ---
+      duration_ms: 0.622009
+      type: 'test'
+      ...
+    1..5
+ok 16 - holiday service (external API)
+  ---
+  duration_ms: 18.336168
+  type: 'suite'
+  ...
+# Subtest: fallbackHolidays
+    # Subtest: computes National Heroes Day (last Monday of August)
+    ok 1 - computes National Heroes Day (last Monday of August)
+      ---
+      duration_ms: 1.726141
+      type: 'test'
+      ...
+    1..1
+ok 17 - fallbackHolidays
+  ---
+  duration_ms: 1.914792
+  type: 'suite'
+  ...
+# Subtest: Router and middleware
+    # Subtest: reads path params and the query string
+    ok 1 - reads path params and the query string
+      ---
+      duration_ms: 16.121025
+      type: 'test'
+      ...
+    # Subtest: parses JSON bodies
+    ok 2 - parses JSON bodies
+      ---
+      duration_ms: 6.714601
+      type: 'test'
+      ...
+    # Subtest: answers 400 for invalid JSON
+    ok 3 - answers 400 for invalid JSON
+      ---
+      duration_ms: 2.499661
+      type: 'test'
+      ...
+    # Subtest: hides internal error details behind a 500
+    ok 4 - hides internal error details behind a 500
+      ---
+      duration_ms: 4.407359
+      type: 'test'
+      ...
+    # Subtest: sends rejected async handlers to the error handler
+    ok 5 - sends rejected async handlers to the error handler
+      ---
+      duration_ms: 2.103338
+      type: 'test'
+      ...
+    # Subtest: returns 404 for unknown endpoints and 405 for the wrong method
+    ok 6 - returns 404 for unknown endpoints and 405 for the wrong method
+      ---
+      duration_ms: 2.828723
+      type: 'test'
+      ...
+    # Subtest: blocks the wrong role with 403
+    ok 7 - blocks the wrong role with 403
+      ---
+      duration_ms: 3.519228
+      type: 'test'
+      ...
+    1..7
+ok 18 - Router and middleware
+  ---
+  duration_ms: 42.008572
+  type: 'suite'
+  ...
+# Subtest: validate
+    # Subtest: returns the body when every rule passes
+    ok 1 - returns the body when every rule passes
+      ---
+      duration_ms: 1.461494
+      type: 'test'
+      ...
+    # Subtest: throws a 400 HttpError that lists each bad field
+    ok 2 - throws a 400 HttpError that lists each bad field
+      ---
+      duration_ms: 0.573341
+      type: 'test'
+      ...
+    # Subtest: reports only the first failing rule per field
+    ok 3 - reports only the first failing rule per field
+      ---
+      duration_ms: 0.440367
+      type: 'test'
+      ...
+    1..3
+ok 19 - validate
+  ---
+  duration_ms: 3.08823
+  type: 'suite'
+  ...
+# Subtest: rules
+    # Subtest: accepts PH mobile numbers in both formats
+    ok 1 - accepts PH mobile numbers in both formats
+      ---
+      duration_ms: 0.261166
+      type: 'test'
+      ...
+    # Subtest: requires letters and digits in passwords
+    ok 2 - requires letters and digits in passwords
+      ---
+      duration_ms: 0.078515
+      type: 'test'
+      ...
+    # Subtest: checks month, date, positive numbers and choices
+    ok 3 - checks month, date, positive numbers and choices
+      ---
+      duration_ms: 0.158469
+      type: 'test'
+      ...
+    1..3
+ok 20 - rules
+  ---
+  duration_ms: 0.659923
+  type: 'suite'
+  ...
+# Subtest: normalizePhone
+    # Subtest: stores +63 numbers in the local 09 format
+    ok 1 - stores +63 numbers in the local 09 format
+      ---
+      duration_ms: 0.125593
+      type: 'test'
+      ...
+    1..1
+ok 21 - normalizePhone
+  ---
+  duration_ms: 0.258039
+  type: 'suite'
+  ...
+1..21
+# tests 64
+# suites 21
+# pass 64
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3513.023619

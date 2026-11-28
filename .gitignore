@@ -1,0 +1,8 @@
+node_modules/
+.env
+data/*.db
+data/*.db-journal
+data/audit.log
+*.log
+.DS_Store
+Thumbs.db

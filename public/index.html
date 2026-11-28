@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PalengkePay · Log in</title>
+  <meta name="description" content="Stall rent billing and collection for the Pamilihang Bayan ng San Isidro (sample system).">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="login">
+    <section class="login-sign" aria-label="About PalengkePay">
+      <div>
+        <h1 class="board wordmark">PalengkePay</h1>
+      </div>
+      <div>
+        <p>Stall rent for the Pamilihang Bayan ng San Isidro: bills go out on the 5th, collectors issue receipts at the puwesto, and every vendor can see what they owe.</p>
+        <div class="stall-row" aria-hidden="true">
+          <span class="board">IS-03</span><span class="board">KR-01</span><span class="board">GL-06</span>
+          <span class="board">PR-02</span><span class="board">DG-07</span><span class="board">KK-04</span>
+        </div>
+      </div>
+      <footer>
+        Sample system for ELEC 3 (Node.js). All names and numbers are made up.
+        <a href="/architecture.html">How it works</a> · <a href="/compare.html">UI before and after</a>
+      </footer>
+    </section>
+
+    <section class="login-panel">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Log in</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form">New vendor account</button>
+      </div>
+
+      <div id="message" class="alert" role="alert"></div>
+
+      <form id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+        <label>Email <input name="email" type="email" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Log in</button>
+      </form>
+
+      <form id="register-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
+        <p class="muted">For vendors applying for a stall. Admin and collector accounts are made by the market office.</p>
+        <label>Full name <input name="fullName" autocomplete="name" required></label>
+        <label>Email <input name="email" type="email" autocomplete="email" required></label>
+        <label>Mobile number <input name="phone" inputmode="tel" placeholder="09171234567"></label>
+        <label>Password <input name="password" type="password" autocomplete="new-password" required>
+          <small>At least 8 characters with letters and numbers.</small></label>
+        <button type="submit">Create account</button>
+      </form>
+
+      <div class="demo-accounts">
+        <strong>Sample accounts</strong> <span class="muted">(password Palengke@2026)</span>
+        <div>
+          <button type="button" class="ghost" data-demo="admin01@palengkepay.test">Admin</button>
+          <button type="button" class="ghost" data-demo="collector01@palengkepay.test">Collector</button>
+          <button type="button" class="ghost" data-demo="vendor01@palengkepay.test">Vendor</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

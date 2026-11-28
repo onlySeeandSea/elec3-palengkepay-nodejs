@@ -1,0 +1,17 @@
+# Render Blueprint (free plan). Render reads this file when you choose
+# New > Blueprint and pick this repository.
+services:
+  - type: web
+    name: palengkepay
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node --disable-warning=ExperimentalWarning src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: DB_FILE
+        value: /tmp/palengkepay.db
+      - key: AUDIT_LOG
+        value: /tmp/audit.log
