@@ -295,8 +295,11 @@ Files: `src/services/xenditService.js` (API client), `src/controllers/paymentCon
 1. In the Xendit dashboard, stay in **Test Mode**.
 2. **Settings → Developers → API Keys**: generate a secret key with **Money-in: Write**. It starts with `xnd_development_`.
 3. **Settings → Webhooks**: copy the **verification token**, and set the **Invoices → Invoice paid** URL to `https://<your-app>/api/webhooks/xendit` (for this project: `https://palengkepay.onrender.com/api/webhooks/xendit`).
-4. Add `XENDIT_SECRET_KEY` and `XENDIT_WEBHOOK_TOKEN`: on Render under the service's **Environment**, locally in `.env`. Never commit them.
-5. Log in as a vendor with an unpaid bill (for example `vendor01@palengkepay.test`), press **Pay online**, and pay on the test page.
+4. Add `XENDIT_SECRET_KEY` (starts with `xnd_development_`) and `XENDIT_WEBHOOK_TOKEN` (does **not** start with `xnd_`; do not swap them): on Render under the service's **Environment**, locally in `.env`. Never commit them. If the button does not appear, `GET /api/payments/online/status` says what is wrong with the key.
+5. Press **Test and save** on the webhook in Xendit. It must answer **200**; a 401 means the token on Render does not match.
+6. Log in as a vendor with an unpaid bill (for example `vendor01@palengkepay.test`), press **Pay online**, choose GCash and press **Proceed to Pay** on Xendit's test page. You come back to *My stall* with the receipt and the bill marked paid.
+
+On Render's free plan the database resets whenever the service restarts, including when you save an environment variable. A checkout opened before a restart is then unknown to the app, so its webhook is acknowledged and ignored: open a new checkout after the restart.
 
 On localhost, Xendit cannot reach your webhook (it needs a public HTTPS URL), so the checkout opens but the bill only turns paid on the deployed site. The automated tests use a fake Xendit, so `npm test` never needs the internet or a key.
 

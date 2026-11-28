@@ -192,7 +192,7 @@ footer { font-size: .8rem; color: var(--ink-2); }
         <div class="layer-body">
           <div class="chip c-ext"><strong><span class="dot s-live"></span>Nager.Date holidays</strong><span>date.nager.at/api/v3/PublicHolidays/{year}/PH</span></div>
           <div class="chip c-ext"><strong><span class="dot s-live"></span>Built-in holiday list</strong><span>used when the API cannot be reached</span></div>
-          <div class="chip c-ext"><strong><span class="dot s-inactive"></span>Xendit Invoices API (test mode)</strong><span>POST /v2/invoices · GET /v2/invoices/{id} · webhook /api/webhooks/xendit</span></div>
+          <div class="chip c-ext"><strong><span class="dot s-live"></span>Xendit Invoices API (test mode)</strong><span>POST /v2/invoices · GET /v2/invoices/{id} · webhook /api/webhooks/xendit</span></div>
           <div class="chip c-ext"><strong><span class="dot s-sim"></span>GCash at the stall</strong><span>recorded by the collector · no e-wallet API call</span></div>
         </div>
       </div>
@@ -224,7 +224,7 @@ footer { font-size: .8rem; color: var(--ink-2); }
         <div class="node"><span class="t">Live URL</span><span class="d"><a href="https://palengkepay.onrender.com">palengkepay.onrender.com</a> (free plan sleeps after 15 minutes idle)</span><span class="s"><span class="dot s-live"></span>Live</span></div>
       </div>
     </div>
-    <p class="note">Render's free plan has no permanent disk, so the SQLite file starts empty after each restart. <code>src/server.js</code> loads the sample data automatically when the users table is empty.</p>
+    <p class="note">Render's free plan has no permanent disk, so the SQLite file starts empty after each restart. <code>src/server.js</code> loads the sample data automatically when the users table is empty. Saving an environment variable on Render (such as the Xendit keys) also restarts the service, so a Xendit checkout opened before the restart is forgotten: its webhook is acknowledged and ignored, and the vendor simply starts a new checkout.</p>
   </section>
 
   <section id="flows">
