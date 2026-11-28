@@ -230,3 +230,12 @@ dialog menu { display: flex; justify-content: flex-end; gap: .5rem; margin: 1rem
   dialog[open] { animation: lift .18s ease-out; }
   @keyframes lift { from { transform: translateY(8px); opacity: 0; } }
 }
+
+/* Online payment (Xendit test mode) */
+.test-mode { background: #fff6d6; border: 1px dashed #b58a00; border-radius: var(--r-small); padding: .55rem .8rem; color: #5c4600; font-size: .92rem; margin: .4rem 0 .9rem; }
+/* On phones the bills table scrolls sideways, so the pay buttons are repeated under it. */
+.pay-online-list { display: none; }
+@media (max-width: 700px) {
+  .pay-online-list { display: flex; flex-direction: column; gap: .5rem; margin-top: .9rem; }
+  .pay-online-list button { width: 100%; }
+}

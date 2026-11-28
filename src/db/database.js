@@ -54,17 +54,63 @@ CREATE TABLE IF NOT EXISTS bills (
 CREATE TABLE IF NOT EXISTS payments (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   bill_id      INTEGER NOT NULL REFERENCES bills(id),
-  collector_id INTEGER NOT NULL REFERENCES users(id),
+  collector_id INTEGER REFERENCES users(id),           -- NULL for online payments
   amount       REAL NOT NULL CHECK (amount > 0),
-  method       TEXT NOT NULL CHECK (method IN ('cash', 'gcash')),
+  method       TEXT NOT NULL CHECK (method IN ('cash', 'gcash', 'xendit')),
   receipt_no   TEXT NOT NULL UNIQUE,
+  reference    TEXT,                                   -- Xendit invoice ID for online payments
   paid_at      TEXT NOT NULL
 );
+
+-- One row per Xendit checkout a vendor starts (test mode only).
+CREATE TABLE IF NOT EXISTS online_payments (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  bill_id      INTEGER NOT NULL REFERENCES bills(id),
+  vendor_id    INTEGER NOT NULL REFERENCES users(id),
+  external_id  TEXT NOT NULL UNIQUE,
+  invoice_id   TEXT UNIQUE,
+  amount       REAL NOT NULL CHECK (amount > 0),
+  status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'expired', 'review')),
+  checkout_url TEXT,
+  channel      TEXT,
+  payment_id   INTEGER REFERENCES payments(id),
+  note         TEXT,
+  expires_at   TEXT,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
+
+// Databases created before online payments existed have the old payments table
+// (collector required, no 'xendit' method). Rebuild it once, keeping every row.
+const upgradePaymentsTable = (db) => {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payments'").get();
+  if (!row || row.sql.includes("'xendit'")) return;
+  db.exec(`
+    PRAGMA foreign_keys = OFF;
+    BEGIN;
+    ALTER TABLE payments RENAME TO payments_old;
+    CREATE TABLE payments (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      bill_id      INTEGER NOT NULL REFERENCES bills(id),
+      collector_id INTEGER REFERENCES users(id),
+      amount       REAL NOT NULL CHECK (amount > 0),
+      method       TEXT NOT NULL CHECK (method IN ('cash', 'gcash', 'xendit')),
+      receipt_no   TEXT NOT NULL UNIQUE,
+      reference    TEXT,
+      paid_at      TEXT NOT NULL
+    );
+    INSERT INTO payments (id, bill_id, collector_id, amount, method, receipt_no, paid_at)
+      SELECT id, bill_id, collector_id, amount, method, receipt_no, paid_at FROM payments_old;
+    DROP TABLE payments_old;
+    COMMIT;
+    PRAGMA foreign_keys = ON;`);
+};
 
 export const openDatabase = (file) => {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
+  upgradePaymentsTable(db);
   db.exec(SCHEMA);
   return db;
 };

@@ -12,6 +12,8 @@ const thisMonth = () => today().slice(0, 7);
 const statusLabel = { 'partial-overdue': 'partial, overdue' };
 const status = (s) => `<span class="status ${h(s)}">${h(statusLabel[s] || s)}</span>`;
 const stallTag = (code) => `<span class="board small">${h(code)}</span>`;
+const METHOD_LABELS = { cash: 'Cash', gcash: 'GCash', xendit: 'Online (Xendit)' };
+const method = (m) => METHOD_LABELS[m] ?? m;
 const date = (iso) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 
 /* ---------- Pages per role ---------- */
@@ -236,7 +238,7 @@ const payments = async () => {
   render(`
     <div class="page-head"><div><h2>My receipts</h2><p>${list.length} receipts · ${peso(total)} collected</p></div></div>
     <section class="panel">${table(['OR number', 'Stall', 'Vendor', 'Month', 'Method', '#Amount', 'Paid on'], list.map((p) => `<tr>
-      <td>${h(p.receipt_no)}</td><td>${stallTag(p.stall_code)}</td><td>${h(p.vendor_name)}</td><td>${h(p.billing_month)}</td><td>${p.method === 'gcash' ? 'GCash' : 'Cash'}</td>
+      <td>${h(p.receipt_no)}</td><td>${stallTag(p.stall_code)}</td><td>${h(p.vendor_name)}</td><td>${h(p.billing_month)}</td><td>${method(p.method)}</td>
       <td class="num">${peso(p.amount)}</td><td>${date(p.paid_at)}</td></tr>`), 'No receipts yet. Open Collect rent to record a payment.')}</section>`);
 };
 
@@ -278,10 +280,25 @@ const users = async () => {
 };
 
 /* Vendor statement */
+const ONLINE_STATUS = { pending: 'waiting for payment', paid: 'paid', expired: 'expired', review: 'checking with the office' };
+
+// Coming back from Xendit: app.html?payment=success&ref=PP-12-ab34cd#statement
+const paymentReturn = (() => {
+  const q = new URLSearchParams(location.search);
+  const result = q.get('payment');
+  if (!result) return null;
+  history.replaceState(null, '', `${location.pathname}${location.hash}`);
+  return { result, ref: q.get('ref') };
+})();
+let returnChecks = 0;
+
 const statement = async () => {
-  const s = await api('GET', '/api/vendors/me/statement');
+  const [s, online] = await Promise.all([api('GET', '/api/vendors/me/statement'), api('GET', '/api/payments/online/status')]);
+  const canPayOnline = online.enabled && s.lease;
+  const mine = paymentReturn?.ref ? s.onlinePayments.find((o) => o.external_id === paymentReturn.ref) : null;
   render(`
     <div class="page-head"><div><h2>My stall</h2><p>As of ${date(s.asOf)}</p></div></div>
+    <div data-flash class="alert"></div>
     ${s.lease ? `<dl class="figures">
       <div><dt>Stall</dt><dd>${stallTag(s.lease.stall_code)}</dd></div>
       <div><dt>Section</dt><dd>${h(s.lease.section)}</dd></div>
@@ -289,14 +306,47 @@ const statement = async () => {
       <div><dt>You owe now</dt><dd class="${s.totals.totalDue > 0 ? 'bad' : ''}">${peso(s.totals.totalDue)}</dd></div>
     </dl>` : '<div class="alert ok">Your account is ready. The market office will assign you a stall; your bills will show here after that.</div>'}
     <section class="panel"><h3>Bills</h3>
-      <p class="muted">Pay a collector at your stall or at the market office. Late rent adds 2% of the unpaid amount for every 30 days late.</p>
-      ${table(['Month', 'Due', '#Rent', '#Paid', '#Penalty', '#Still due', 'Status'], s.bills.map((b) => `<tr><td>${h(b.billingMonth)}</td><td>${date(b.dueDate)}</td>
-        <td class="num">${peso(b.amount)}</td><td class="num">${peso(b.paid)}</td><td class="num">${peso(b.penalty)}</td><td class="num"><strong>${peso(b.totalDue)}</strong></td><td>${status(b.status)}</td></tr>`), 'No bills yet.')}
+      <p class="muted">Pay a collector at your stall or at the market office${canPayOnline ? ', or pay online with GCash, Maya, QR Ph or a card through Xendit' : ''}. Late rent adds 2% of the unpaid amount for every 30 days late.</p>
+      ${canPayOnline ? '<p class="test-mode"><strong>Test mode.</strong> Online payment uses Xendit\'s test environment: no real money moves. Never enter a real card number.</p>' : ''}
+      ${table(['Month', 'Due', '#Rent', '#Paid', '#Penalty', '#Still due', 'Status', ''], s.bills.map((b) => `<tr><td>${h(b.billingMonth)}</td><td>${date(b.dueDate)}</td>
+        <td class="num">${peso(b.amount)}</td><td class="num">${peso(b.paid)}</td><td class="num">${peso(b.penalty)}</td><td class="num"><strong>${peso(b.totalDue)}</strong></td><td>${status(b.status)}</td>
+        <td class="actions">${canPayOnline && b.status !== 'paid' ? `<button data-pay-online="${b.id}">Pay ${peso(b.totalDue)} online</button>` : ''}</td></tr>`), 'No bills yet.')}
+      ${canPayOnline ? `<div class="pay-online-list">${s.bills.filter((b) => b.status !== 'paid').map((b) => `<button data-pay-online="${b.id}">Pay ${h(b.billingMonth)} rent online · ${peso(b.totalDue)}</button>`).join('')}</div>` : ''}
     </section>
+    ${s.onlinePayments.length ? `<section class="panel"><h3>Online payments</h3>
+      ${table(['Started', 'Month', '#Amount', 'Status', 'Paid with', 'OR number'], s.onlinePayments.map((o) => `<tr><td>${date(o.created_at)}</td><td>${h(o.billing_month)}</td>
+        <td class="num">${peso(o.amount)}</td><td><span class="status ${o.status === 'paid' ? 'paid' : o.status === 'pending' ? 'unpaid' : 'ended'}">${h(ONLINE_STATUS[o.status] ?? o.status)}</span></td>
+        <td>${h(o.channel || '—')}</td><td>${h(o.receipt_no || '—')}</td></tr>`))}</section>` : ''}
     <section class="panel"><h3>Receipts</h3>
-      ${table(['OR number', 'Month', 'Method', '#Amount', 'Paid on', 'Collector'], s.payments.map((p) => `<tr><td>${h(p.receipt_no)}</td><td>${h(p.billing_month)}</td>
-        <td>${p.method === 'gcash' ? 'GCash' : 'Cash'}</td><td class="num">${peso(p.amount)}</td><td>${date(p.paid_at)}</td><td>${h(p.collector_name)}</td></tr>`), 'No payments yet.')}
+      ${table(['OR number', 'Month', 'Method', '#Amount', 'Paid on', 'Received by'], s.payments.map((p) => `<tr><td>${h(p.receipt_no)}</td><td>${h(p.billing_month)}</td>
+        <td>${method(p.method)}</td><td class="num">${peso(p.amount)}</td><td>${date(p.paid_at)}</td><td>${h(p.collector_name || 'Xendit (online)')}</td></tr>`), 'No payments yet.')}
     </section>`);
+
+  if (paymentReturn) {
+    if (paymentReturn.result === 'failed') flash('The online payment was cancelled or did not go through. Nothing was charged. You can try again.', 'error');
+    else if (mine?.status === 'paid') flash(`Payment received. Official receipt ${mine.receipt_no} is listed below.`);
+    else if (mine?.status === 'review') flash('Xendit received your payment, but the amount did not match your bill. The market office will check it.', 'error');
+    else if (returnChecks < 6) {
+      // Xendit tells our server a few seconds after the vendor is sent back, so check again shortly.
+      flash('Xendit is confirming your payment. Your receipt will appear here in a few seconds.');
+      returnChecks += 1;
+      setTimeout(() => { if (location.hash === '#statement' || location.hash === '') statement().catch(() => {}); }, 3000);
+    } else flash('Xendit has not confirmed the payment yet. Refresh this page in a minute; if you paid, your receipt will appear.', 'error');
+  }
+
+  view.querySelectorAll('[data-pay-online]').forEach((button) => button.addEventListener('click', async () => {
+    button.disabled = true;
+    const label = button.textContent;
+    button.textContent = 'Opening Xendit…';
+    try {
+      const r = await api('POST', `/api/bills/${button.dataset.payOnline}/pay-online`);
+      window.location.assign(r.checkoutUrl);
+    } catch (err) {
+      flash(err.message, 'error');
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }));
 };
 
 /* Holidays (external API) */
@@ -356,7 +406,7 @@ const showReceipt = (r) => {
       <dt>Received from</dt><dd>${h(r.bill.vendorName)}</dd>
       <dt>Stall</dt><dd>${h(r.bill.stallCode)} · ${h(r.bill.section)}</dd>
       <dt>For</dt><dd>${h(r.bill.billingMonth)} stall rent</dd>
-      <dt>Paid through</dt><dd>${r.method === 'gcash' ? 'GCash' : 'Cash'}</dd>
+      <dt>Paid through</dt><dd>${method(r.method)}</dd>
       <dt>Date</dt><dd>${new Date(r.paidAt).toLocaleString('en-PH')}</dd>
       <dt>Collector</dt><dd>${h(user.fullName)}</dd>
       <dt class="total">Amount</dt><dd class="total">${peso(r.amount)}</dd>

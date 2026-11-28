@@ -10,6 +10,36 @@ import { createHolidayService } from '../src/services/holidayService.js';
 import { createAuditLog } from '../src/services/auditLog.js';
 import { config } from '../src/config.js';
 
+// A stand-in for Xendit: keeps invoices in memory and lets a test mark one as paid.
+const createFakeXendit = () => {
+  const invoices = new Map();
+  let next = 1;
+  return {
+    enabled: true,
+    mode: 'test',
+    disabledReason: null,
+    created: [],
+    createInvoice: async (req) => {
+      const id = `inv_test_${next++}`;
+      invoices.set(id, { id, externalId: req.externalId, status: 'PENDING', amount: req.amount, paidAmount: 0, channel: null });
+      const invoice = { id, invoiceUrl: `https://checkout-staging.xendit.co/web/${id}`, status: 'PENDING', expiresAt: '2099-01-01T00:00:00.000Z' };
+      return (fake.created.push(req), invoice);
+    },
+    getInvoice: async (id) => {
+      const inv = invoices.get(id);
+      if (!inv) throw Object.assign(new Error('not found'), { status: 502 });
+      return { ...inv };
+    },
+    pay: (id, paidAmount) => {
+      const inv = invoices.get(id);
+      Object.assign(inv, { status: 'PAID', paidAmount: paidAmount ?? inv.amount, channel: 'GCASH' });
+    },
+    expire: (id) => { invoices.get(id).status = 'EXPIRED'; },
+  };
+};
+const fake = createFakeXendit();
+const WEBHOOK_TOKEN = 'test-callback-token';
+
 const TODAY = '2026-12-09';
 let server;
 let base;
@@ -37,7 +67,8 @@ before(async () => {
   });
   const audit = createAuditLog(null);
   audit.on('payment:recorded', (e) => audited.push(e));
-  server = http.createServer(createApp({ db, settings: config, holidays, audit, today: () => TODAY, quiet: true }));
+  const settings = { ...config, xenditWebhookToken: WEBHOOK_TOKEN, publicUrl: 'https://palengkepay.test' };
+  server = http.createServer(createApp({ db, settings, holidays, audit, payments: fake, today: () => TODAY, quiet: true }));
   await new Promise((resolve) => server.listen(0, resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -236,5 +267,129 @@ describe('public endpoints', () => {
   it('does not serve files outside public/', async () => {
     const res = await fetch(`${base}/..%2Fpackage.json`);
     assert.equal(res.status, 404);
+  });
+});
+
+describe('online payment with Xendit (fake provider, no network)', () => {
+  let admin;
+  let vendor;
+  let bill;
+  let checkout;
+
+  const webhook = (body, token = WEBHOOK_TOKEN) => fetch(`${base}/api/webhooks/xendit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'x-callback-token': token } : {}) },
+    body: JSON.stringify(body),
+  }).then(async (r) => ({ status: r.status, data: await r.json() }));
+
+  before(async () => {
+    admin = await login('admin01@palengkepay.test');
+    // Find a vendor with an unpaid bill.
+    const open = (await api('GET', '/api/bills?status=open', { token: admin })).data.bills;
+    const { users } = (await api('GET', '/api/users?role=vendor', { token: admin })).data;
+    const target = open.find((b) => b.status !== 'paid');
+    const email = users.find((u) => u.id === target.vendorId).email;
+    vendor = await login(email);
+    bill = target;
+  });
+
+  it('reports that online payment is on, in test mode', async () => {
+    const res = await api('GET', '/api/payments/online/status', { token: vendor });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.enabled, true);
+    assert.equal(res.data.mode, 'test');
+  });
+
+  it('creates a checkout for the amount in the database, not one sent by the browser', async () => {
+    const res = await api('POST', `/api/bills/${bill.id}/pay-online`, { token: vendor, body: { amount: 1 } });
+    assert.equal(res.status, 201);
+    assert.match(res.data.checkoutUrl, /^https:\/\/checkout-staging\.xendit\.co\//);
+    assert.equal(res.data.amount, bill.totalDue);
+    const sent = fake.created.at(-1);
+    assert.equal(sent.amount, bill.totalDue);
+    assert.match(sent.successUrl, /^https:\/\/palengkepay\.test\/app\.html\?payment=success/);
+    checkout = res.data;
+  });
+
+  it('reuses the open checkout when the vendor presses Pay online again', async () => {
+    const res = await api('POST', `/api/bills/${bill.id}/pay-online`, { token: vendor });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.reused, true);
+    assert.equal(res.data.externalId, checkout.externalId);
+  });
+
+  it('only lets vendors pay their own bills', async () => {
+    const collector = await login('collector01@palengkepay.test');
+    assert.equal((await api('POST', `/api/bills/${bill.id}/pay-online`, { token: collector })).status, 403);
+    const { users } = (await api('GET', '/api/users?role=vendor', { token: admin })).data;
+    const other = await login(users.find((u) => u.id !== bill.vendorId).email);
+    assert.equal((await api('POST', `/api/bills/${bill.id}/pay-online`, { token: other })).status, 403);
+    assert.equal((await api('POST', '/api/bills/999999/pay-online', { token: vendor })).status, 404);
+  });
+
+  it('rejects a webhook with a missing or wrong callback token', async () => {
+    const online = fake.created.length;
+    const body = { id: 'inv_test_1', external_id: checkout.externalId, status: 'PAID' };
+    assert.equal((await webhook(body, null)).status, 401);
+    assert.equal((await webhook(body, 'wrong-token-of-same-size')).status, 401);
+    assert.equal(fake.created.length, online);
+  });
+
+  it('does not record a payment when Xendit says the invoice is not paid yet', async () => {
+    const res = await webhook({ id: 'inv_test_1', external_id: checkout.externalId, status: 'PAID' });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.status, 'pending');
+    const after = (await api('GET', `/api/bills/${bill.id}`, { token: vendor })).data.bill;
+    assert.equal(after.paid, bill.paid);
+  });
+
+  it('records the payment once after Xendit confirms it, and ignores repeats', async () => {
+    fake.pay('inv_test_1');
+    const first = await webhook({ id: 'inv_test_1', external_id: checkout.externalId, status: 'PAID' });
+    assert.equal(first.status, 200);
+    assert.equal(first.data.status, 'paid');
+    assert.match(first.data.receiptNo, /^OR-\d{8}-[0-9A-F]{6}$/);
+    const again = await webhook({ id: 'inv_test_1', external_id: checkout.externalId, status: 'PAID' });
+    assert.equal(again.data.duplicate, true);
+
+    const statement = (await api('GET', '/api/vendors/me/statement', { token: vendor })).data;
+    assert.equal(statement.bills.find((b) => b.id === bill.id).status, 'paid');
+    assert.equal(statement.payments.filter((p) => p.reference === 'inv_test_1').length, 1);
+    assert.equal(statement.payments.find((p) => p.reference === 'inv_test_1').method, 'xendit');
+    assert.equal(statement.onlinePayments[0].status, 'paid');
+    assert.equal((await api('POST', `/api/bills/${bill.id}/pay-online`, { token: vendor })).status, 409);
+  });
+
+  it('acknowledges Xendit dashboard test callbacks for invoices it never created', async () => {
+    const res = await webhook({ id: 'inv_sample', external_id: 'invoice_123124123', status: 'PAID' });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.ignored, 'unknown external_id');
+  });
+
+  it('flags a payment for review when Xendit reports a different amount', async () => {
+    const open = (await api('GET', '/api/bills?status=open', { token: admin })).data.bills;
+    const target = open.find((b) => b.totalDue > 10);
+    const { users } = (await api('GET', '/api/users?role=vendor', { token: admin })).data;
+    const token = await login(users.find((u) => u.id === target.vendorId).email);
+    const started = (await api('POST', `/api/bills/${target.id}/pay-online`, { token })).data;
+    const invoiceId = `inv_test_${fake.created.length}`;
+    fake.pay(invoiceId, target.totalDue - 10);
+    const res = await webhook({ id: invoiceId, external_id: started.externalId, status: 'PAID' });
+    assert.equal(res.data.status, 'review');
+    const list = (await api('GET', '/api/payments/online?status=review', { token: admin })).data.onlinePayments;
+    assert.ok(list.some((o) => o.external_id === started.externalId));
+    assert.equal((await api('GET', `/api/bills/${target.id}`, { token: admin })).data.bill.paid, target.paid);
+  });
+
+  it('marks an expired checkout as expired', async () => {
+    const open = (await api('GET', '/api/bills?status=open', { token: admin })).data.bills;
+    const target = open.find((b) => b.status !== 'paid');
+    const { users } = (await api('GET', '/api/users?role=vendor', { token: admin })).data;
+    const token = await login(users.find((u) => u.id === target.vendorId).email);
+    const started = (await api('POST', `/api/bills/${target.id}/pay-online`, { token })).data;
+    const invoiceId = `inv_test_${fake.created.length}`;
+    fake.expire(invoiceId);
+    const res = await webhook({ id: invoiceId, external_id: started.externalId, status: 'EXPIRED' });
+    assert.equal(res.data.status, 'expired');
   });
 });

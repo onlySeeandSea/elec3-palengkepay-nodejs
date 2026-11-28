@@ -172,7 +172,8 @@ export const getBill = (db, id, asOf, rate) => {
   return withSummary([row], paymentsByBill(db, [row.id]), asOf, rate)[0];
 };
 
-export const recordPayment = (db, { billId, amount, method, collectorId }, asOf, rate) => transaction(db, () => {
+// Inserts one payment and returns the receipt. Call it inside a transaction.
+const insertPayment = (db, { billId, amount, method, collectorId = null, reference = null }, asOf, rate) => {
   const summary = getBill(db, billId, asOf, rate);
   const value = roundPeso(Number(amount));
   try {
@@ -182,10 +183,12 @@ export const recordPayment = (db, { billId, amount, method, collectorId }, asOf,
   }
   const receiptNo = generateReceiptNo(new Date());
   const paidAt = new Date().toISOString();
-  db.prepare('INSERT INTO payments (bill_id, collector_id, amount, method, receipt_no, paid_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(billId, collectorId, value, method, receiptNo, paidAt);
-  return { receiptNo, paidAt, amount: value, method, bill: getBill(db, billId, asOf, rate) };
-});
+  const info = db.prepare('INSERT INTO payments (bill_id, collector_id, amount, method, receipt_no, reference, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(billId, collectorId, value, method, receiptNo, reference, paidAt);
+  return { paymentId: Number(info.lastInsertRowid), receiptNo, paidAt, amount: value, method, reference, bill: getBill(db, billId, asOf, rate) };
+};
+
+export const recordPayment = (db, payment, asOf, rate) => transaction(db, () => insertPayment(db, payment, asOf, rate));
 
 export const listPayments = (db, { collectorId, vendorId, limit = 50 } = {}) => {
   const where = [];
@@ -196,7 +199,7 @@ export const listPayments = (db, { collectorId, vendorId, limit = 50 } = {}) => 
   return db.prepare(`
     SELECT p.*, b.billing_month, s.code AS stall_code, v.full_name AS vendor_name, c.full_name AS collector_name
     FROM payments p JOIN bills b ON b.id = p.bill_id JOIN leases l ON l.id = b.lease_id
-    JOIN stalls s ON s.id = l.stall_id JOIN users v ON v.id = l.vendor_id JOIN users c ON c.id = p.collector_id
+    JOIN stalls s ON s.id = l.stall_id JOIN users v ON v.id = l.vendor_id LEFT JOIN users c ON c.id = p.collector_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY p.paid_at DESC LIMIT ?`).all(...args);
 };
@@ -208,8 +211,77 @@ export const vendorStatement = (db, vendorId, asOf, rate) => {
     SELECT l.*, s.code AS stall_code, s.section, s.size_sqm, s.monthly_rate
     FROM leases l JOIN stalls s ON s.id = l.stall_id WHERE l.vendor_id = ? AND l.status = 'active'`).get(vendorId) ?? null;
   const bills = listBills(db, { vendorId }, asOf, rate);
-  return { vendor, lease, bills, totals: totals(bills), payments: listPayments(db, { vendorId, limit: 100 }) };
+  return {
+    vendor, lease, bills, totals: totals(bills),
+    payments: listPayments(db, { vendorId, limit: 100 }),
+    onlinePayments: listOnlinePayments(db, { vendorId, limit: 10 }),
+  };
 };
+
+/* ---------- Online payments (Xendit, test mode) ---------- */
+
+const ONLINE_SELECT = `
+  SELECT o.*, b.billing_month, s.code AS stall_code, p.receipt_no
+  FROM online_payments o JOIN bills b ON b.id = o.bill_id JOIN leases l ON l.id = b.lease_id
+  JOIN stalls s ON s.id = l.stall_id LEFT JOIN payments p ON p.id = o.payment_id`;
+
+export const listOnlinePayments = (db, { vendorId, status, limit = 50 } = {}) => {
+  const where = [];
+  const args = [];
+  if (vendorId) { where.push('o.vendor_id = ?'); args.push(vendorId); }
+  if (status) { where.push('o.status = ?'); args.push(status); }
+  args.push(Math.min(Number(limit) || 50, 200));
+  return db.prepare(`${ONLINE_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY o.id DESC LIMIT ?`).all(...args);
+};
+
+export const findOnlinePayment = (db, externalId) => db.prepare(`${ONLINE_SELECT} WHERE o.external_id = ?`).get(String(externalId));
+
+// A checkout that is still open for the same bill and amount is reused,
+// so pressing "Pay online" twice does not create two invoices.
+export const reusableCheckout = (db, billId, amount, nowIso) => db.prepare(`
+  SELECT * FROM online_payments
+  WHERE bill_id = ? AND status = 'pending' AND amount = ? AND checkout_url IS NOT NULL AND (expires_at IS NULL OR expires_at > ?)
+  ORDER BY id DESC LIMIT 1`).get(billId, amount, nowIso);
+
+export const createOnlinePayment = (db, { billId, vendorId, externalId, amount }) => {
+  db.prepare('INSERT INTO online_payments (bill_id, vendor_id, external_id, amount) VALUES (?, ?, ?, ?)')
+    .run(billId, vendorId, externalId, amount);
+  return findOnlinePayment(db, externalId);
+};
+
+export const attachInvoice = (db, externalId, { invoiceId, checkoutUrl, expiresAt }) => {
+  db.prepare("UPDATE online_payments SET invoice_id = ?, checkout_url = ?, expires_at = ?, updated_at = datetime('now') WHERE external_id = ?")
+    .run(invoiceId, checkoutUrl, expiresAt, externalId);
+  return findOnlinePayment(db, externalId);
+};
+
+export const setOnlineStatus = (db, externalId, status, note = null) => {
+  db.prepare("UPDATE online_payments SET status = ?, note = COALESCE(?, note), updated_at = datetime('now') WHERE external_id = ?")
+    .run(status, note, externalId);
+  return findOnlinePayment(db, externalId);
+};
+
+// Called only after Xendit itself confirmed the invoice is paid. Records the payment and
+// issues the receipt exactly once: a repeated webhook finds the row already 'paid'.
+export const completeOnlinePayment = (db, externalId, { paidAmount, channel, invoiceId }, asOf, rate) => transaction(db, () => {
+  const online = findOnlinePayment(db, externalId);
+  if (!online) throw notFound('Online payment');
+  if (online.status === 'paid' || online.status === 'review') return { online, duplicate: true, receipt: null };
+  if (roundPeso(paidAmount) !== roundPeso(online.amount)) {
+    return { online: setOnlineStatus(db, externalId, 'review', `Xendit reported ${paidAmount}, expected ${online.amount}`), duplicate: false, receipt: null };
+  }
+  let receipt;
+  try {
+    receipt = insertPayment(db, { billId: online.bill_id, amount: online.amount, method: 'xendit', reference: invoiceId }, asOf, rate);
+  } catch (err) {
+    // The vendor paid, but the bill changed meanwhile (for example a collector took cash).
+    // Keep the money trail and flag it for the office instead of losing it.
+    return { online: setOnlineStatus(db, externalId, 'review', `Paid online but not applied: ${err.message}`), duplicate: false, receipt: null };
+  }
+  db.prepare("UPDATE online_payments SET status = 'paid', channel = ?, payment_id = ?, updated_at = datetime('now') WHERE external_id = ?")
+    .run(channel, receipt.paymentId, externalId);
+  return { online: findOnlinePayment(db, externalId), duplicate: false, receipt };
+});
 
 /* ---------- Dashboard numbers ---------- */
 

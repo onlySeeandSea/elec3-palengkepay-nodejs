@@ -25,4 +25,10 @@ export const config = Object.freeze({
   holidayApiUrl: process.env.HOLIDAY_API_URL || 'https://date.nager.at/api/v3/PublicHolidays',
   countryCode: process.env.COUNTRY_CODE || 'PH',
   auditLog: process.env.AUDIT_LOG || path.join(ROOT, 'data', 'audit.log'),
+  // Online payments through Xendit (test mode only). Leave the key blank to turn the feature off.
+  xenditSecretKey: process.env.XENDIT_SECRET_KEY || '',
+  xenditWebhookToken: process.env.XENDIT_WEBHOOK_TOKEN || '',
+  xenditApiUrl: process.env.XENDIT_API_URL || 'https://api.xendit.co',
+  // Where Xendit sends the vendor back after paying. Render sets RENDER_EXTERNAL_URL automatically.
+  publicUrl: (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, ''),
 });

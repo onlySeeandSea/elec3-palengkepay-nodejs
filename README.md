@@ -26,7 +26,7 @@ All names, emails and numbers in this project are invented.
 12. [Where each ELEC 3 topic is used](#where-each-elec-3-topic-is-used)
 13. [AI slop: before and after](#ai-slop-before-and-after)
 14. [Deployment](#deployment-free-tier)
-15. [Online payments (optional extension)](#online-payments-optional-extension)
+15. [Online payments with Xendit (test mode)](#online-payments-with-xendit-test-mode)
 16. [Security notes](#security-notes)
 17. [Contributors](#contributors)
 
@@ -38,7 +38,7 @@ All names, emails and numbers in this project are invented.
 |---|---|
 | **Admin** (market office) | See occupancy and collections, add/edit/delete stalls, start and end leases, generate monthly bills, create admin/collector/vendor accounts, collect rent |
 | **Collector** | Find open bills by stall or vendor, record cash or GCash payments, print the official receipt, see own receipts |
-| **Vendor** | Sign up, see their stall, every bill with penalty, what they owe now, and their receipts |
+| **Vendor** | Sign up, see their stall, every bill with penalty, what they owe now, and their receipts; **pay a bill online through Xendit (test mode)** |
 | Everyone | See this year's Philippine holidays (from the external API) |
 
 Pages: `/` (log in / sign up), `/app.html` (dashboard per role), `/architecture` (system architecture, also `docs/architecture.html`), `/compare.html` (UI before and after).
@@ -54,6 +54,7 @@ Pages: `/` (log in / sign up), `/app.html` (dashboard per role), `/architecture`
 | Tests | `node:test` + `node:assert` | Node.js built-in testing, no Jest needed |
 | Front end | Plain HTML, CSS, JavaScript modules | No build step |
 | External API | [Nager.Date](https://date.nager.at) public holidays | Free, no API key, found on free-apis.github.io |
+| Payments | [Xendit](https://www.xendit.co) Invoices API, **test mode only** | Philippine e-wallets (GCash, Maya), QR Ph and cards; test mode needs no business verification |
 
 **There are no npm dependencies.** `npm install` still runs (it creates `package-lock.json`), so you can add Express or other packages later the usual way: `npm install express`.
 
@@ -167,6 +168,10 @@ All responses are JSON. Errors always look like `{ "error": "message", "details"
 | GET | `/api/vendors/:id/statement` | admin, collector | |
 | GET | `/api/stats?month=` | admin | dashboard numbers |
 | GET | `/api/holidays/:year` | anyone | from the external API |
+| GET | `/api/payments/online/status` | signed in | `{ enabled, mode: "test"\|"off" }` |
+| POST | `/api/bills/:id/pay-online` | vendor (own bill) | no body; amount comes from the database → `{ checkoutUrl, externalId, amount }` |
+| POST | `/api/webhooks/xendit` | Xendit only (`x-callback-token`) | invoice callback; confirms with Xendit, then records the payment once |
+| GET | `/api/payments/online?status=` | admin | every online checkout, including ones flagged `review` |
 
 Quick try with curl (Windows PowerShell: use `curl.exe`):
 
@@ -184,13 +189,15 @@ curl http://localhost:3000/api/bills?status=overdue -H "Authorization: Bearer PA
 - **If the API is down or you are offline**, it falls back to `src/services/ph-holidays-fallback.json` (fixed-date holidays only) and the response says `"source": "fallback"`. The app keeps working.
 - In tests, `fetch` is replaced with a mock, so tests never need the internet.
 
+**Xendit** (payments, test mode): see [Online payments with Xendit](#online-payments-with-xendit-test-mode).
+
 ## Testing
 
 ```bash
 npm test
 ```
 
-64 tests in 6 files (see `docs/test-results.txt` for a full run):
+82 tests in 7 files (see `docs/test-results.txt` for a full run):
 
 | File | Covers |
 |---|---|
@@ -199,7 +206,8 @@ npm test
 | `test/validation.test.js` | every validation rule, PH mobile numbers |
 | `test/holidayService.test.js` | external API with `mock.fn`, caching, fallback on network and HTTP errors |
 | `test/router.test.js` | routing, params, JSON body, 400/403/404/405/500, async errors |
-| `test/api.test.js` | the whole app on a random port: sample data counts, login per role, new-user sign-up, roles, stalls, leases, billing, payments, statements |
+| `test/xenditService.test.js` | Xendit client with `mock.fn`: request format and Basic auth, error handling, live keys refused, callback-token check |
+| `test/api.test.js` | the whole app on a random port: sample data counts, login per role, new-user sign-up, roles, stalls, leases, billing, payments, statements, and online payment with a fake Xendit (checkout, wrong token, unconfirmed webhook, paid once, amount mismatch, expiry) |
 
 ## Project structure
 
@@ -212,9 +220,10 @@ palengkepay/
 │  ├─ lib/                 router.js (Router, HttpError), http.js (sendJson)
 │  ├─ middleware/          logger, securityHeaders, staticFiles, bodyParser, auth, errorHandler
 │  ├─ routes/index.js      every endpoint and its middleware
-│  ├─ controllers/         authController.js, marketController.js
+│  ├─ controllers/         authController.js, marketController.js, paymentController.js (Xendit checkout + webhook)
 │  ├─ services/            billing, dueDates, validation, authService, marketService,
-│  │                       holidayService (external API), auditLog (EventEmitter)
+│  │                       holidayService (external API), xenditService (payments, test mode),
+│  │                       auditLog (EventEmitter)
 │  └─ db/                  database.js (schema), seed.js (sample data)
 ├─ public/                 index.html, app.html, architecture.html, compare.html, css/, js/, img/
 ├─ test/                   *.test.js (node:test)
@@ -267,13 +276,37 @@ Railway works the same way (start command `npm start`). Vercel is made for stati
 
 The free plans have no permanent disk, so the database resets to the sample data when the service restarts. That is fine for a class demo; a real market would use a hosted database.
 
-## Online payments (optional extension)
+## Online payments with Xendit (test mode)
 
-The system records payments the collector receives in cash or by GCash. If your group adds online payment (Xendit, PayMongo, Stripe or HitPay):
+Vendors can pay a bill online. It runs in **Xendit test mode only**: no real money moves, and the app refuses live keys (`xnd_production_...`).
 
-- Use **test mode / sandbox keys only** and the provider's published test cards. Never real cards or real money.
-- Put keys in `.env` (for example `XENDIT_SECRET_KEY=xnd_development_...`) and never commit them.
-- Create the payment on the server, never in the browser, and mark the bill paid only after the provider's webhook confirms it.
+**How it works**
+
+1. The vendor presses **Pay ₱… online** on *My stall*. The browser calls `POST /api/bills/:id/pay-online`.
+2. The server reads the amount still due **from the database** (never from the browser), creates a Xendit invoice (`POST https://api.xendit.co/v2/invoices`) and sends back its checkout link. Pressing the button again reuses the open checkout.
+3. The vendor pays on Xendit's hosted page (test GCash, Maya, QR Ph or a test card). Card and e-wallet details never touch our server.
+4. Xendit calls `POST /api/webhooks/xendit`. The server checks the `x-callback-token` header against `XENDIT_WEBHOOK_TOKEN` (constant-time compare), then **reads the invoice back from Xendit** before trusting it.
+5. If Xendit confirms `PAID` for the right amount, the payment is recorded with method `xendit` and the Xendit invoice ID, and an official receipt number is issued. A repeated webhook changes nothing. If the amount does not match, or the bill was already paid in cash meanwhile, the checkout is marked `review` for the office instead.
+
+Files: `src/services/xenditService.js` (API client), `src/controllers/paymentController.js` (checkout and webhook), `online_payments` table in `src/db/database.js`.
+
+**Set it up (once)**
+
+1. In the Xendit dashboard, stay in **Test Mode**.
+2. **Settings → Developers → API Keys**: generate a secret key with **Money-in: Write**. It starts with `xnd_development_`.
+3. **Settings → Webhooks**: copy the **verification token**, and set the **Invoices → Invoice paid** URL to `https://<your-app>/api/webhooks/xendit` (for this project: `https://palengkepay.onrender.com/api/webhooks/xendit`).
+4. Add `XENDIT_SECRET_KEY` and `XENDIT_WEBHOOK_TOKEN`: on Render under the service's **Environment**, locally in `.env`. Never commit them.
+5. Log in as a vendor with an unpaid bill (for example `vendor01@palengkepay.test`), press **Pay online**, and pay on the test page.
+
+On localhost, Xendit cannot reach your webhook (it needs a public HTTPS URL), so the checkout opens but the bill only turns paid on the deployed site. The automated tests use a fake Xendit, so `npm test` never needs the internet or a key.
+
+**Variables**
+
+| Variable | Example | Notes |
+|---|---|---|
+| `XENDIT_SECRET_KEY` | `xnd_development_…` | Test key only. Blank turns online payment off and hides the button. |
+| `XENDIT_WEBHOOK_TOKEN` | from Settings → Webhooks | Checked on every webhook call. |
+| `PUBLIC_URL` | `http://localhost:3000` | Where Xendit sends the vendor back. Not needed on Render (it sets `RENDER_EXTERNAL_URL`). |
 
 ## Security notes
 
@@ -283,6 +316,7 @@ The system records payments the collector receives in cash or by GCash. If your 
 - Roles are checked on the server for every endpoint, not only hidden in the menu.
 - `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` headers; static files cannot escape `public/`.
 - 500 errors never show internal details to the browser.
+- Xendit: test keys only (live keys are refused), the secret key never reaches the browser, webhooks need the verification token and are confirmed with Xendit before a payment is recorded.
 
 ## Contributors
 

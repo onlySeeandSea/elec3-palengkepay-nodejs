@@ -114,7 +114,7 @@ footer { font-size: .8rem; color: var(--ink-2); }
       <button class="theme" type="button" id="theme">Switch to dark mode</button>
     </div>
     <h1>PalengkePay System Architecture</h1>
-    <p>PalengkePay handles stall rent for a public market: the office leases stalls and generates monthly bills, collectors record cash and GCash payments and issue receipts, and vendors see what they owe. It is one Node.js server with no npm dependencies: <code>node:http</code> with a small Express-style router, SQLite through <code>node:sqlite</code>, and plain HTML and JavaScript pages. The Nager.Date API supplies Philippine holidays for due dates.</p>
+    <p>PalengkePay handles stall rent for a public market: the office leases stalls and generates monthly bills, collectors record cash and GCash payments and issue receipts, and vendors see what they owe and can pay online through Xendit (test mode). It is one Node.js server with no npm dependencies: <code>node:http</code> with a small Express-style router, SQLite through <code>node:sqlite</code>, and plain HTML and JavaScript pages. The Nager.Date API supplies Philippine holidays for due dates.</p>
     <div class="statuses" aria-label="Status legend">
       <span class="pill"><span class="dot s-live"></span><b>Live</b> built and running</span>
       <span class="pill"><span class="dot s-inactive"></span><b>Inactive</b> set up, not switched on</span>
@@ -167,9 +167,9 @@ footer { font-size: .8rem; color: var(--ink-2); }
           <div class="chip c-back"><strong><span class="dot s-live"></span>Server and app</strong><span>src/server.js · src/app.js</span></div>
           <div class="chip c-back"><strong><span class="dot s-live"></span>Router</strong><span>src/lib/router.js · HttpError</span></div>
           <div class="chip c-back"><strong><span class="dot s-live"></span>Middleware</strong><span>logger · securityHeaders · staticFiles · jsonBody · requireAuth · requireRole · errorHandler</span></div>
-          <div class="chip c-back"><strong><span class="dot s-live"></span>Routes</strong><span>src/routes/index.js · 24 endpoints</span></div>
-          <div class="chip c-back"><strong><span class="dot s-live"></span>Controllers</strong><span>authController · marketController</span></div>
-          <div class="chip c-back"><strong><span class="dot s-live"></span>Services</strong><span>billing · dueDates · validation · authService · marketService · holidayService · auditLog</span></div>
+          <div class="chip c-back"><strong><span class="dot s-live"></span>Routes</strong><span>src/routes/index.js · 28 endpoints</span></div>
+          <div class="chip c-back"><strong><span class="dot s-live"></span>Controllers</strong><span>authController · marketController · paymentController</span></div>
+          <div class="chip c-back"><strong><span class="dot s-live"></span>Services</strong><span>billing · dueDates · validation · authService · marketService · holidayService · xenditService · auditLog</span></div>
         </div>
       </div>
       <div class="connector"><div></div><div>SQL with ? placeholders · fs.appendFile for the audit log</div></div>
@@ -181,18 +181,19 @@ footer { font-size: .8rem; color: var(--ink-2); }
           <div class="chip c-data"><strong><span class="dot s-live"></span>stalls</strong><span>48 rows · 6 sections</span></div>
           <div class="chip c-data"><strong><span class="dot s-live"></span>leases</strong><span>44 rows</span></div>
           <div class="chip c-data"><strong><span class="dot s-live"></span>bills</strong><span>120 rows · 3 months</span></div>
-          <div class="chip c-data"><strong><span class="dot s-live"></span>payments</strong><span>about 85 rows · OR numbers</span></div>
+          <div class="chip c-data"><strong><span class="dot s-live"></span>payments</strong><span>about 85 rows · OR numbers · method cash, gcash or xendit</span></div>
+          <div class="chip c-data"><strong><span class="dot s-live"></span>online_payments</strong><span>one row per Xendit checkout · pending, paid, expired, review</span></div>
           <div class="chip c-data"><strong><span class="dot s-live"></span>audit.log</strong><span>one JSON line per event</span></div>
         </div>
       </div>
-      <div class="connector"><div></div><div>fetch() with a 5-second timeout · cached 12 hours · fallback file</div></div>
+      <div class="connector"><div></div><div>fetch() with a timeout · holidays cached 12 hours with a fallback file · Xendit: Basic auth out, x-callback-token in</div></div>
       <div class="layer">
         <div class="layer-label"><h3>External APIs and payments</h3></div>
         <div class="layer-body">
           <div class="chip c-ext"><strong><span class="dot s-live"></span>Nager.Date holidays</strong><span>date.nager.at/api/v3/PublicHolidays/{year}/PH</span></div>
           <div class="chip c-ext"><strong><span class="dot s-live"></span>Built-in holiday list</strong><span>used when the API cannot be reached</span></div>
-          <div class="chip c-ext"><strong><span class="dot s-sim"></span>GCash</strong><span>recorded by the collector · no e-wallet API call</span></div>
-          <div class="chip c-plan"><strong><span class="dot s-planned"></span>Online payment</strong><span>PayMongo or Xendit test mode · not built</span></div>
+          <div class="chip c-ext"><strong><span class="dot s-inactive"></span>Xendit Invoices API (test mode)</strong><span>POST /v2/invoices · GET /v2/invoices/{id} · webhook /api/webhooks/xendit</span></div>
+          <div class="chip c-ext"><strong><span class="dot s-sim"></span>GCash at the stall</strong><span>recorded by the collector · no e-wallet API call</span></div>
         </div>
       </div>
     </div>
@@ -251,6 +252,18 @@ footer { font-size: .8rem; color: var(--ink-2); }
           <li><p>The page reports how many bills were created, the due date and where the holidays came from.</p></li>
         </ol>
       </div>
+      <div class="card" style="grid-column: 1 / -1">
+        <h3>A vendor pays a bill online (Xendit test mode)</h3>
+        <ol class="steps">
+          <li><p>The vendor presses <b>Pay ₱… online</b> on <b>My stall</b>; the browser calls <code>POST /api/bills/:id/pay-online</code> with no amount.</p></li>
+          <li><p><code>paymentController.startCheckout</code> checks it is the vendor's own unpaid bill and takes the amount due from the database; an open checkout for the same amount is reused.</p></li>
+          <li><p><code>xenditService.createInvoice</code> calls <code>POST /v2/invoices</code> with the test key (Basic auth) and saves the invoice in <code>online_payments</code> as <code>pending</code>.</p></li>
+          <li><p>The vendor is sent to Xendit's hosted checkout and pays with test GCash, Maya, QR Ph or a test card; card and wallet details never touch our server.</p></li>
+          <li><p>Xendit calls <code>POST /api/webhooks/xendit</code>. The server checks <code>x-callback-token</code> in constant time, then reads the invoice back with <code>GET /v2/invoices/{id}</code> before trusting it.</p></li>
+          <li><p><code>completeOnlinePayment</code> records the payment (method <code>xendit</code>, Xendit invoice ID as reference) and issues the OR number once; a repeated webhook changes nothing, and a wrong amount is flagged <code>review</code>.</p></li>
+          <li><p>Xendit sends the vendor back to <code>app.html?payment=success</code>; the page checks again every few seconds until the receipt appears.</p></li>
+        </ol>
+      </div>
     </div>
   </section>
 
@@ -259,8 +272,9 @@ footer { font-size: .8rem; color: var(--ink-2); }
     <div class="note">
       <span>These are marked Planned or Simulated above:</span>
       <ul>
-        <li>Online payment through PayMongo or Xendit in test mode, with a webhook that marks the bill paid.</li>
-        <li>GCash is only a payment method the collector records; no e-wallet API is called.</li>
+        <li>Live payments: online payment runs in Xendit test mode only, and the app refuses live keys.</li>
+        <li>GCash paid at the stall is only a method the collector records; online GCash goes through Xendit.</li>
+        <li>Refunds and the office screen for checkouts flagged <code>review</code> (they are listed by <code>GET /api/payments/online?status=review</code>).</li>
         <li>Automatic deploys on every push: Render deploys a public repository URL only when you press Manual Deploy; connecting the GitHub account turns on auto-deploy.</li>
         <li>A hosted database, so data survives restarts on the free plan.</li>
         <li>Password reset and SMS or email receipts.</li>

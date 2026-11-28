@@ -2,12 +2,14 @@ import { sendJson } from '../lib/http.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { authController } from '../controllers/authController.js';
 import { marketController } from '../controllers/marketController.js';
+import { paymentController } from '../controllers/paymentController.js';
 
 // Registers every REST endpoint. Each route lists its middleware in order:
 // requireAuth -> requireRole -> controller.
 export const registerRoutes = (router, ctx) => {
   const auth = authController(ctx);
   const market = marketController(ctx);
+  const online = paymentController(ctx);
   const signedIn = requireAuth(ctx.db);
   const admin = requireRole('admin');
   const staff = requireRole('admin', 'collector');
@@ -39,6 +41,12 @@ export const registerRoutes = (router, ctx) => {
 
   router.post('/api/payments', signedIn, staff, market.recordPayment);
   router.get('/api/payments', signedIn, staff, market.listPayments);
+
+  // Online payment with Xendit (test mode). The webhook has no login: it is checked with the callback token.
+  router.get('/api/payments/online/status', signedIn, online.status);
+  router.get('/api/payments/online', signedIn, admin, online.list);
+  router.post('/api/bills/:id/pay-online', signedIn, vendor, online.startCheckout);
+  router.post('/api/webhooks/xendit', online.webhook);
 
   router.get('/api/vendors/me/statement', signedIn, vendor, market.myStatement);
   router.get('/api/vendors/:id/statement', signedIn, staff, market.vendorStatement);

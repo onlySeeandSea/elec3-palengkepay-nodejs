@@ -19,7 +19,7 @@ export const createAuditLog = (file) => {
     });
   };
 
-  for (const type of ['payment:recorded', 'bills:generated', 'stall:changed', 'lease:changed', 'user:created']) {
+  for (const type of ['payment:recorded', 'payment:checkout', 'bills:generated', 'stall:changed', 'lease:changed', 'user:created']) {
     events.on(type, (data) => write(type, data));
   }
   return events;
