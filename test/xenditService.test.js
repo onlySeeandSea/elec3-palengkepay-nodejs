@@ -47,13 +47,15 @@ describe('createXenditService', () => {
   it('stays off without a key, and refuses live keys', async () => {
     const fetchImpl = mock.fn();
     const warn = mock.method(console, 'warn', () => {});
-    for (const secretKey of ['', 'xnd_production_real', 'sk_test_not_xendit']) {
+    for (const secretKey of ['', 'xnd_production_real', 'sk_test_not_xendit', 'xnd_public_development_abc']) {
       const xendit = createXenditService({ secretKey, fetchImpl });
       assert.equal(xendit.enabled, false);
       await assert.rejects(xendit.createInvoice({ externalId: 'x', amount: 1 }), (err) => err.status === 503);
     }
     warn.mock.restore();
     assert.equal(fetchImpl.mock.callCount(), 0);
+    assert.match(createXenditService({ secretKey: 'xnd_public_development_abc' }).disabledReason, /PUBLIC key/);
+    assert.match(createXenditService({ secretKey: 'abc123token' }).disabledReason, /swapped/);
   });
 });
 
